@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sekra</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.4" fill="currentColor"/><circle cx="16" cy="13.4" r="4.2" fill="var(--bg)"/><path d="M14.25 14.8h3.5l1.5 8.9h-6.5z" fill="var(--bg)"/></svg>
+  <span id="site" class="site"></span>
+  <button class="icon hide" id="lockBtn" title="Lock" aria-label="Lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+</header>
+
+<section id="vNoApp" class="msg hide">
+  <b>Sekra app not found</b>
+  <p>Install the Sekra desktop app, then open <i>Settings → Browser extension → Connect</i>. Restart the browser afterwards.</p>
+  <a href="https://github.com/Rudeus02/Sekra/releases/latest" target="_blank" rel="noopener">Download Sekra</a>
+  <p class="detail" id="noAppDetail"></p>
+</section>
+
+<section id="vNoVault" class="msg hide">
+  <b>No vault yet</b>
+  <p>Open the Sekra desktop app and create your vault first.</p>
+</section>
+
+<form id="vLocked" class="unlock hide" novalidate>
+  <input type="password" id="master" placeholder="Master password" autocomplete="current-password" aria-label="Master password">
+  <button class="btn pri" id="unlockBtn">Unlock</button>
+  <p class="err" id="unlockErr"></p>
+</form>
+
+<section id="vOpen" class="hide">
+  <nav class="tabs">
+    <button data-tab="site" class="on">This site</button>
+    <button data-tab="all">All</button>
+    <button data-tab="gen">Generate</button>
+  </nav>
+  <div id="tSite"><div id="siteList" class="list"></div><button class="btn wide" id="addBtn">Save a login for this site</button></div>
+  <div id="tAll" class="hide"><input type="search" id="q" placeholder="Search" aria-label="Search" autocomplete="off"><div id="allList" class="list"></div></div>
+  <div id="tGen" class="hide">
+    <div id="genOut" class="gen"></div>
+    <div class="row"><input type="range" id="len" min="8" max="64" aria-label="Length"><span id="lenN"></span></div>
+    <div class="row"><button class="btn" id="regen">Regenerate</button><button class="btn" id="genCopy">Copy</button><button class="btn pri" id="genFill">Fill</button></div>
+  </div>
+  <form id="tAdd" class="add hide" novalidate>
+    <input type="text" id="aUser" placeholder="Username or email" aria-label="Username" autocomplete="off">
+    <div class="row"><input type="text" id="aPass" class="mono" placeholder="Password" aria-label="Password" autocomplete="off"><button type="button" class="icon" id="aGen" title="Generate" aria-label="Generate"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    <div class="row"><button type="button" class="btn" id="aCancel">Cancel</button><button class="btn pri">Save</button></div>
+  </form>
+</section>
+
+<div id="toast" class="toast hide"></div>
+<script src="popup.js"></script>
+</body>
+</html>

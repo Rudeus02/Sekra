@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sekra</title>
+<meta name="claude:search" content="Sekra, a minimalist desktop password manager. Unlock a vault, browse saved logins in a sidebar, list and detail layout, copy usernames and passwords, generate passwords built from balanced sets of letters, digits and symbols, and manage settings. Monochrome, quiet interface similar to 1Password or Bitwarden.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="7.4" fill="currentColor"/><circle cx="16" cy="13.4" r="4.2" fill="var(--bg)"/><path d="M14.25 14.8h3.5l1.5 8.9h-6.5z" fill="var(--bg)"/></symbol>
+</svg>
+
+<div id="gate">
+  <form id="gateForm" novalidate>
+    <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
+    <h1 id="gateTitle">Sekra</h1>
+    <p class="mute" id="gateSub">Enter your master password</p>
+    <input type="password" id="m1" placeholder="Master password" autocomplete="current-password" aria-label="Master password">
+    <input type="password" id="m2" placeholder="Repeat master password" autocomplete="new-password" aria-label="Repeat master password" class="hide">
+    <div class="meter hide" id="m1Meter"><i></i></div>
+    <p class="err" id="gateErr"></p>
+    <button class="btn pri" id="gateBtn">Unlock</button>
+  </form>
+  <div class="preview-note hide" id="previewNote">Design preview with sample data · master password: demo</div>
+</div>
+
+<div id="app" class="hide">
+  <aside>
+    <div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Sekra</div>
+    <div id="nav"></div>
+    <div id="tags"></div>
+    <div class="side-bottom" id="navBottom"></div>
+  </aside>
+
+  <section class="listcol" id="listcol">
+    <div class="search">
+      <input type="search" id="q" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
+      <button class="icon" id="newBtn" title="New item (Ctrl+N)" aria-label="New item"></button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="detail" id="detail"></section>
+  <section class="page hide" id="page"></section>
+</div>
+
+<dialog id="dlg"><h3 id="dlgT"></h3><div id="dlgB"></div><div class="acts" id="dlgA"></div></dialog>
+<div class="toast hide" id="toast" role="status" popover="manual"><span id="toastT"></span><button id="toastB" class="hide"></button></div>
+
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

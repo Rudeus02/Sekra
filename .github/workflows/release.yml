@@ -1,0 +1,118 @@
+name: Release
+
+# Builds installers for macOS, Windows and Linux when a GitHub release is
+# published, attaches them to that release, then updates the Homebrew cask and
+# the Scoop manifest with the new checksums.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, for example v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: ""
+            args: ""
+          - os: windows-latest
+            target: ""
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Linux build dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+
+      - uses: swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the Tauri CLI
+        run: npm install --prefix app
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ env.TAG }}
+          releaseName: Sekra ${{ env.TAG }}
+          args: ${{ matrix.args }}
+
+      - name: Portable Windows build for Scoop
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = "$env:TAG".TrimStart('v')
+          Compress-Archive -Path target/release/sekra.exe -DestinationPath "Sekra_${ver}_x64_portable.zip"
+          gh release upload "$env:TAG" "Sekra_${ver}_x64_portable.zip" --clobber
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Attach the browser extension
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${TAG#v}"
+          (cd extension && zip -r "../Sekra_${VER}_extension.zip" . -x '.*')
+          gh release upload "$TAG" "Sekra_${VER}_extension.zip" --clobber
+
+  packages:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update Homebrew cask and Scoop manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${TAG#v}"
+          gh release download "$TAG" -p "*.dmg" -p "*_portable.zip" -D dl
+          python3 packaging/update.py "$VER" \
+            "$(sha256sum "dl/Sekra_${VER}_aarch64.dmg" | cut -d' ' -f1)" \
+            "$(sha256sum "dl/Sekra_${VER}_x64.dmg" | cut -d' ' -f1)" \
+            "$(sha256sum "dl/Sekra_${VER}_x64_portable.zip" | cut -d' ' -f1)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks bucket
+          git diff --cached --quiet || { git commit -m "Update Homebrew and Scoop manifests for $TAG" && git push; }

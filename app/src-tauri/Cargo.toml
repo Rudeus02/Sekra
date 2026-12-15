@@ -1,0 +1,25 @@
+[package]
+name = "sekra"
+description = "Sekra desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+sekra-core = { path = "../../core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+arboard = { version = "3", default-features = false }
+dirs = "5"
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"

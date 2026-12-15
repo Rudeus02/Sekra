@@ -5,5 +5,9 @@ Thumbs.db
 .vscode/
 node_modules/
 target/
-# never commit real vault backups
+dl/
+app/src-tauri/gen/
+package-lock.json
+# never commit real vault files or backups
+*.sekra
 keykeeper-backup*.json

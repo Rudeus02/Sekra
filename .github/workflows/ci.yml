@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - uses: swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --workspace
+      - name: Check the UI scripts
+        run: |
+          node --check app/ui/app.js
+          node --check app/ui/mock.js
+          node --check extension/background.js
+          node --check extension/popup.js

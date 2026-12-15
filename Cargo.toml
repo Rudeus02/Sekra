@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["core", "app/src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Rudeus02/Sekra"
+authors = ["Rudeus02", "Claude <noreply@anthropic.com>"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

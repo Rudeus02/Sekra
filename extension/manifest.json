@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Sekra",
+  "version": "1.0.0",
+  "description": "Fill and save passwords from your Sekra vault. Requires the Sekra desktop app.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzMPjJavUBtZd+wrB+i6xXJdN6TWIOG37Ja+NZ6NJ0sTBrZkSUvA8Rn5RvW+MViLzL4oCiqSsou1zDw5fgzMtKRxji8EcNpHr81m5M5WiTtBu7antMV6uYa6hCsEgoPMXmv6+J6QnIJef5q43Kz6uMrgGj8942YE4GZvcwRFk4bsSM8Qx9owkiD5fOoOEW726kdStkoPeW86wkleu4oX4EQ482x1RCqg3r8aIxr/jw/qULS2Dn1HdG5Q6+6SUE+tlVOFImyzfjrQdJHX/VTUQRVC4waeDcGb9G3DiQU6IMc6QDr2FdEUdA117gQ5JaajcYUK/CCL9tKwb9vkf/hEvxQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sekra",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+K",
+        "mac": "Alt+Shift+K"
+      }
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sekra@rudeus02.github.io",
+      "strict_min_version": "121.0"
+    }
+  }
+}

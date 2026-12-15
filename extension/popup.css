@@ -1,0 +1,49 @@
+:root { color-scheme: light dark; --bg: light-dark(#fff, #161616); --side: light-dark(#f5f5f4, #1e1e1e); --hover: light-dark(#efefed, #262626); --line: light-dark(#e6e6e3, #2c2c2c); --ink: light-dark(#111, #ededeb); --mute: light-dark(#6e6e6a, #98988f); --bad: light-dark(#c4321f, #ff7a68); --dig: light-dark(#2563c9, #7fa8ff); --sym: light-dark(#c2501f, #ff9a6b); --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; width: 340px; min-height: 120px; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif }
+button, input { font: inherit; color: inherit }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+svg.mark { width: 20px; height: 20px; stroke: none; flex: none }
+.hide { display: none !important }
+.mono { font-family: var(--mono) }
+header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line) }
+.site { color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 }
+.icon { width: 28px; height: 28px; border: 0; background: none; border-radius: 6px; color: var(--mute); cursor: pointer; display: inline-grid; place-items: center; flex: none }
+.icon:hover { background: var(--hover); color: var(--ink) }
+.btn { height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-weight: 500 }
+.btn:hover { background: var(--hover) }
+.btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.btn.wide { width: calc(100% - 24px); margin: 4px 12px 12px }
+input[type=text], input[type=password], input[type=search] { height: 32px; width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); outline: none }
+input:focus { border-color: var(--ink) }
+input[type=range] { flex: 1; accent-color: var(--ink) }
+.msg { padding: 16px }
+.msg p { color: var(--mute); margin: 6px 0 10px }
+.msg a { color: var(--ink) }
+.msg .detail { font-size: 11px; margin: 8px 0 0 }
+.unlock { padding: 14px 12px; display: grid; gap: 8px }
+.err { color: var(--bad); margin: 0; min-height: 18px; font-size: 12px }
+.tabs { display: flex; gap: 2px; padding: 8px 10px 4px }
+.tabs button { border: 0; background: none; padding: 5px 10px; border-radius: 6px; color: var(--mute); cursor: pointer }
+.tabs button:hover { color: var(--ink) }
+.tabs button.on { background: var(--hover); color: var(--ink); font-weight: 500 }
+#tAll { padding: 6px 12px 0 }
+.list { max-height: 330px; overflow: auto; padding: 4px 6px 6px }
+#tAll .list { padding: 6px 0 8px }
+.item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 6px; border-radius: 8px }
+.item:hover { background: var(--hover) }
+.av { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px; display: grid; place-items: center; font-weight: 600; font-size: 11px; color: var(--mute) }
+.item b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.item small { display: block; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.acts { display: flex; gap: 0 }
+.fill { height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-size: 12px; font-weight: 500 }
+.fill:hover { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.none { color: var(--mute); text-align: center; padding: 20px 12px 10px }
+#tGen { padding: 4px 12px 12px; display: grid; gap: 10px }
+.gen { font-family: var(--mono); font-size: 17px; word-break: break-all; text-align: center; padding: 14px 4px; border: 1px solid var(--line); border-radius: 8px; min-height: 54px }
+.gen .d { color: var(--dig) } .gen .s { color: var(--sym) }
+.row { display: flex; gap: 8px; align-items: center }
+.row .btn { flex: 1 }
+#lenN { width: 24px; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums }
+.add { padding: 8px 12px 12px; display: grid; gap: 8px; border-top: 1px solid var(--line) }
+.toast { position: fixed; left: 12px; right: 12px; bottom: 10px; background: var(--ink); color: var(--bg); padding: 8px 12px; border-radius: 8px; text-align: center }

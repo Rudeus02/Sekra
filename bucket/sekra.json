@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "description": "Local-first password manager and generator",
+  "homepage": "https://github.com/Rudeus02/Sekra",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Rudeus02/Sekra/releases/download/v1.0.0/Sekra_1.0.0_x64_portable.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "shortcuts": [
+    [
+      "sekra.exe",
+      "Sekra"
+    ]
+  ],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Rudeus02/Sekra/releases/download/v$version/Sekra_$version_x64_portable.zip"
+      }
+    }
+  }
+}
