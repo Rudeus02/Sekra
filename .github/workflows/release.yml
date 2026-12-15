@@ -60,7 +60,8 @@ jobs:
           node-version: 20
 
       - name: Install the Tauri CLI
-        run: npm install --prefix app
+        working-directory: app
+        run: npm install --no-audit --no-fund
 
       - uses: tauri-apps/tauri-action@v0
         env:
