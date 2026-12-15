@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+node_modules/
+target/
+# never commit real vault backups
+keykeeper-backup*.json

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyKeeper</title>
+<meta name="claude:search" content="A local password manager that runs entirely in the browser. Generate passwords built from equal sets of lowercase, uppercase, digit and symbol characters, then store logins in a vault encrypted with a master password using AES-256. Search, edit, copy, check for weak or reused passwords and back up the vault. Similar to KeePass or Bitwarden, with a large colour-coded password display on a concrete-grey panel.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f1f1ee);--mute:light-dark(#5b5b57,#a6a6a0);--plane:light-dark(#d8d8d4,#262624);--card:light-dark(#f4f4f2,#222220);--line:light-dark(#c2c2bd,#3b3b38);--yel:#ffe600;--dig:light-dark(#1d4ed8,#8fb0ff);--sym:light-dark(#b93d0b,#ff9466);--bad:light-dark(#b42318,#ff8073);--mono:ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;border-radius:3px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.pri{background:var(--ink);color:var(--bg)}.btn.ghost{border-color:transparent}.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.warn{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{min-height:44px;font-size:16px;padding:8px 12px;border:1.5px solid var(--line);border-radius:3px;background:var(--bg);width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);outline:none}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.muted{color:var(--mute)}.small{font-size:14px}.hide{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meter{height:10px;background:var(--bg);border:1.5px solid var(--ink);border-radius:2px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ink);width:0;transition:width .2s}.meter i.weak{background:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px max(4vw,16px);border-bottom:1.5px solid var(--ink)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto;flex-wrap:wrap}
+.mark svg{width:28px;height:28px;flex:none}
+.mark small{font-weight:500;font-size:14px;color:var(--mute)}
+.acts{display:flex;gap:4px;flex-wrap:wrap}
+</style>
+<header class="top">
+ <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12V9a7 7 0 0 1 14 0v3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="4" y="12" width="24" height="17" rx="2" fill="currentColor"/><circle cx="16" cy="19" r="2.6" fill="var(--yel)"/><rect x="14.9" y="20" width="2.2" height="5" fill="var(--yel)"/></svg>KeyKeeper <small>v1.0 · works offline, nothing leaves this browser</small></div>
+ <div class="acts hide" id="topacts">
+  <button class="btn ghost" id="bBackup">Backup</button>
+  <button class="btn ghost" id="bSettings">Settings</button>
+  <button class="btn pri" id="bLock">Lock</button>
+ </div>
+</header>
+
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.gen{background:var(--plane);padding:clamp(20px,3vw,40px) max(4vw,16px);display:flex;flex-direction:column;gap:18px}
+.gen h2,.vault h2{font-size:clamp(28px,3.2vw,40px)}
+.gen>p{margin:-6px 0 0;max-width:60ch}
+.out{background:var(--bg);border:1.5px solid var(--ink);border-radius:3px;padding:18px 16px;font-family:var(--mono);font-size:var(--fs,36px);line-height:1.25;word-break:break-all;min-height:100px;display:flex;align-items:center;flex-wrap:wrap;letter-spacing:.02em}
+.u{font-weight:600}.d{color:var(--dig)}.s{color:var(--sym)}
+.btn.go{background:var(--yel);border-color:#111;color:#111;flex:1 1 140px}
+.len{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--ink);height:44px;margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;min-width:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.comp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:16px}
+.k{font-family:var(--mono);display:inline-grid;place-items:center;width:32px;height:32px;border:1.5px solid var(--ink);border-radius:3px;background:var(--bg)}
+.opt{display:flex;gap:10px;align-items:center;font-weight:500;font-size:15px;min-height:44px;margin:0}
+.opt input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.recent{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.recent li{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:14px;background:var(--bg);padding:0 0 0 12px;border-radius:3px}
+.recent li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:3px;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+.ib:hover{background:var(--plane)}.ib svg{width:20px;height:20px}.ib.on svg{fill:currentColor}
+</style>
+<main>
+<section class="gen" id="gen">
+ <h2>Password generator</h2>
+ <p class="muted">Built from sets of one lowercase letter, one uppercase letter, one digit and one symbol: 12 characters is 3 sets, 16 is 4. All characters are then shuffled with the system's cryptographic random source.</p>
+ <div class="out" id="out" aria-live="polite"></div>
+ <div class="row">
+  <button class="btn go" id="bGen">Generate</button>
+  <button class="btn" id="bCopyGen">Copy</button>
+  <button class="btn" id="bSaveGen" title="Unlock the vault to save" disabled>Save to vault</button>
+ </div>
+ <div>
+  <label for="lenR">Length <span class="muted" id="lenNote"></span></label>
+  <div class="len"><input type="range" id="lenR" min="4" max="64" step="1" aria-label="Length slider"><input type="number" id="lenN" min="4" max="128" inputmode="numeric" aria-label="Length"></div>
+  <div class="chips" id="presets" style="margin-top:8px"></div>
+ </div>
+ <div>
+  <div class="comp" id="comp"></div>
+  <p class="small muted" id="compNote" style="margin:8px 0 0"></p>
+ </div>
+ <div>
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="bits"></b><span class="small" id="bitsL"></span></div>
+  <div class="meter"><i id="bitsBar"></i></div>
+ </div>
+ <details>
+  <summary>Options</summary>
+  <label class="opt"><input type="checkbox" id="noLook"> Avoid look-alike characters (l I 1 O 0 o |)</label>
+  <label for="sym" style="margin-top:8px">Symbols to use</label>
+  <input type="text" id="sym" spellcheck="false" autocomplete="off" style="font-family:var(--mono)">
+  <p class="small muted" style="margin:6px 0 0">Some sites reject certain symbols; trim this list if one complains. Leave it empty to restore the default.</p>
+ </details>
+ <div>
+  <h3 class="small" style="margin-bottom:6px">Generated earlier this session</h3>
+  <ul class="recent" id="recent"><li class="muted" style="padding:10px 12px;font-family:inherit">Nothing yet. Press Generate.</li></ul>
+ </div>
+</section>
+
+<style>
+.vault{padding:clamp(20px,3vw,40px) max(4vw,16px);display:flex;flex-direction:column;gap:16px}
+.gate{max-width:480px;display:grid;gap:14px}
+.gate>p{margin:0}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.bar input{flex:1 1 220px;width:auto}
+.list{border-top:1.5px solid var(--ink)}
+.it{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.it:hover{background:var(--card)}
+.av{width:40px;height:40px;display:grid;place-items:center;background:var(--plane);font-weight:700;border-radius:3px}
+.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:13px;font-weight:600;padding:0 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px;color:var(--bad)}
+.ia{display:flex;gap:2px}
+.empty{padding:40px 8px;text-align:center;color:var(--mute)}
+.banner{background:var(--card);border:1.5px dashed var(--line);padding:10px 14px;border-radius:3px;font-size:15px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+</style>
+<section class="vault" id="vault">
+ <div id="storeWarn" class="banner hide">This browser blocks local storage here, so the vault lives in memory until the tab closes. Use Backup to keep a copy.</div>
+
+ <form id="fCreate" class="gate hide" novalidate>
+  <h2>Create your vault</h2>
+  <p class="muted">Your master password encrypts every entry with AES-256-GCM. It is never stored and cannot be recovered: forget it and the vault is gone.</p>
+  <div><label for="m1">Master password</label><input type="password" id="m1" autocomplete="new-password"><div class="meter" style="margin-top:8px"><i id="m1Bar"></i></div><p class="small muted" id="m1L" style="margin:4px 0 0">At least 8 characters. A long passphrase of 4–5 random words works well.</p></div>
+  <div><label for="m2">Repeat master password</label><input type="password" id="m2" autocomplete="new-password"></div>
+  <p class="err" id="cErr"></p>
+  <div class="row"><button class="btn pri" id="bCreate">Create vault</button><button type="button" class="btn" id="bDemo">Open demo vault</button><button type="button" class="btn ghost" id="bImp1">Import backup</button></div>
+ </form>
+
+ <div id="vUnlock" class="gate hide">
+  <h2>Vault locked</h2>
+  <div id="demoHint" class="banner hide"><span>Demo vault · master password is <b>demo</b></span></div>
+  <form id="fUnlock" class="gate" style="gap:10px" novalidate>
+   <div><label for="mp">Master password</label><input type="password" id="mp" autocomplete="current-password"></div>
+   <p class="err" id="uErr"></p>
+   <div class="row"><button class="btn pri" id="bUnlock">Unlock</button></div>
+  </form>
+  <div class="row"><button class="btn ghost" id="bImp2">Import backup</button><button class="btn ghost hide" id="bExitDemo">Exit demo</button><button class="btn ghost warn" id="bWipe">Forgot it? Delete vault</button></div>
+ </div>
+
+ <div id="vOpen" class="hide" style="display:flex;flex-direction:column;gap:14px">
+  <div class="row" style="justify-content:space-between"><h2>Vault</h2><span class="small muted" id="saved"></span></div>
+  <div id="demoBar" class="banner hide"><span>Demo vault with sample entries, kept in memory only.</span><button class="btn" id="bExitDemo2">Exit demo and create my own</button></div>
+  <div class="bar"><input type="search" id="q" placeholder="Search title, login, site, tag  ( / )" autocomplete="off" aria-label="Search entries"><button class="btn pri" id="bNew">New entry</button></div>
+  <div class="row" style="justify-content:space-between"><div class="chips" id="filters"></div><select id="sort" style="width:auto" aria-label="Sort"><option value="title">A to Z</option><option value="upd">Recently changed</option></select></div>
+  <div class="list" id="list"></div>
+ </div>
+</section>
+</main>
+
+<style>
+dialog{border:1.5px solid var(--ink);border-radius:4px;padding:0;background:var(--bg);color:var(--ink);width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 12px 12px 20px;border-bottom:1.5px solid var(--ink)}
+.dh h3{font-size:22px}
+.db{padding:16px 20px;display:grid;gap:14px}
+.db p{margin:0}
+.df{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line);justify-content:flex-end}
+.df .sp{margin-right:auto}
+.pw{display:flex;gap:2px;align-items:center}
+.pw input{flex:1}
+#ePass{font-family:var(--mono)}
+.hist{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:2px;font-size:14px}
+.hist li{display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+textarea{min-height:88px;resize:vertical}
+.toast{position:fixed;inset:auto auto 20px 50%;transform:translateX(-50%);margin:0;border:0;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:4px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px);z-index:9;box-shadow:0 6px 24px rgb(0 0 0/.25);font-weight:500}
+.toast button{background:transparent;border:1.5px solid var(--bg);color:var(--bg);min-height:36px;border-radius:3px;padding:0 12px;font-weight:600;cursor:pointer}
+</style>
+<dialog id="ed" aria-labelledby="edT">
+ <form id="edF" novalidate>
+  <div class="dh"><h3 id="edT">New entry</h3><button type="button" class="ib" data-close data-i="x" aria-label="Close"></button></div>
+  <div class="db">
+   <div><label for="eTitle">Title</label><input type="text" id="eTitle" placeholder="e.g. GitHub" autocomplete="off"></div>
+   <div><label for="eUser">Username or email</label><div class="pw"><input type="text" id="eUser" autocomplete="off" spellcheck="false"><button type="button" class="ib" id="eCU" data-i="copy" aria-label="Copy username" title="Copy username"></button></div></div>
+   <div><label for="ePass">Password</label>
+    <div class="pw"><input type="password" id="ePass" autocomplete="off" spellcheck="false"><button type="button" class="ib" id="eEye" data-i="eye" aria-label="Show password" aria-pressed="false" title="Show or hide"></button><button type="button" class="ib" id="eGen" data-i="dice" aria-label="Generate password" title="Generate with current settings"></button><button type="button" class="ib" id="eCP" data-i="copy" aria-label="Copy password" title="Copy password"></button></div>
+    <div class="meter" style="margin-top:8px"><i id="eBar"></i></div><p class="small" id="eL" style="margin:4px 0 0"></p>
+   </div>
+   <div><label for="eUrl">Website</label><input type="text" id="eUrl" inputmode="url" placeholder="example.com" autocomplete="off" spellcheck="false"></div>
+   <div><label for="eTags">Tags, separated by commas</label><input type="text" id="eTags" placeholder="work, finance" autocomplete="off"></div>
+   <div><label for="eNotes">Notes</label><textarea id="eNotes"></textarea></div>
+   <label class="opt"><input type="checkbox" id="eFav"> Favorite</label>
+   <details id="eHistD"><summary>Previous passwords</summary><ul class="hist" id="eHist"></ul></details>
+   <p class="small muted" id="eMeta"></p>
+  </div>
+  <div class="df"><button type="button" class="btn ghost warn sp" id="eDel">Delete</button><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div>
+ </form>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="dT">
+ <div class="dh"><h3 id="dT"></h3><button type="button" class="ib" data-close data-i="x" aria-label="Close"></button></div>
+ <div class="db" id="dB"></div>
+ <div class="df" id="dF"></div>
+</dialog>
+
+<div class="toast hide" id="toast" role="status" popover="manual"><span id="toastT"></span><button id="toastB" class="hide"></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const enc=new TextEncoder(),dec=new TextDecoder();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3m-3 3 3 3m-6 0 2 2"/>',
+ star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+ eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ dice:'<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+ x:'<path d="M6 6l12 12M18 6 6 18"/>'
+};
+const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+$$('[data-i]').forEach(b=>b.innerHTML=ico(b.dataset.i));
+
+const LOWER='abcdefghijklmnopqrstuvwxyz',UPPER=LOWER.toUpperCase(),DIGIT='0123456789',DEF_SYM='!@#$%^&*()-_=+[]{};:,.?/~',LOOK='lIO0o1|';
+const KEY='keykeeper.vault.v1',OLD='keykeep.vault.v1',GKEY='keykeeper.gen.v1',ITER=600000,AD=enc.encode('keykeep-v1');
+const framed=(()=>{try{return window.top!==window}catch{return true}})();
+const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const canStore=ls.set('keykeeper.t','1');ls.del('keykeeper.t');
+
+/* ---------- secure random + generator ---------- */
+function rnd(n){const lim=Math.floor(4294967296/n)*n,a=new Uint32Array(1);let x;do{crypto.getRandomValues(a);x=a[0]}while(x>=lim);return x%n}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function pools(o){
+ const f=s=>o.noLook?[...s].filter(c=>!LOOK.includes(c)).join(''):s;
+ let sym=f([...new Set(o.sym||'')].filter(c=>c.trim()&&!/[A-Za-z0-9]/.test(c)).join(''));
+ if(!sym)sym=f(DEF_SYM);
+ return [f(LOWER),f(UPPER),f(DIGIT),sym];
+}
+function generate(len,o){
+ const P=pools(o),full=Math.floor(len/4),rem=len%4,cats=[];
+ for(let i=0;i<full;i++)cats.push(0,1,2,3);
+ cats.push(...shuffle([0,1,2,3]).slice(0,rem));
+ return shuffle(cats.map(c=>P[c][rnd(P[c].length)])).join('');
+}
+const lg2f=n=>{let s=0;for(let i=2;i<=n;i++)s+=Math.log2(i);return s};
+function genBits(len,o){
+ const P=pools(o),full=Math.floor(len/4),rem=len%4,n=[full,full,full,full];
+ for(let i=0;i<rem;i++)n[i]++;
+ let b=lg2f(len);n.forEach((k,i)=>b+=k*Math.log2(P[i].length)-lg2f(k));
+ return b+(rem?Math.log2([1,4,6,4][rem]):0);
+}
+const COMMON=['password','passw','qwerty','summer','winter','spring','autumn','admin','welcome','letmein','dragon','monkey','football','iloveyou','sunshine','master','login','hello','test','love','user'];
+function estBits(p){
+ if(!p)return 0;
+ let pool=0;if(/[a-z]/.test(p))pool+=26;if(/[A-Z]/.test(p))pool+=26;if(/\d/.test(p))pool+=10;if(/[^A-Za-z0-9]/.test(p))pool+=32;
+ let len=p.length;const low=p.toLowerCase();
+ for(const w of COMMON)if(low.includes(w))len-=w.length-1;
+ if(/(19|20)\d\d/.test(p))len-=3;
+ if(/(.)\1\1/.test(p))len-=2;
+ if(/(abc|bcd|cde|123|234|345|456|567|678|789|qwe|wer|asd|zxc)/i.test(p))len-=2;
+ len=Math.max(1,Math.min(len,new Set(p).size*2));
+ return Math.log2(pool)*len;
+}
+const grade=b=>b<40?['Weak',1]:b<60?['Fair',2]:b<80?['Good',3]:b<100?['Strong',4]:['Very strong',5];
+function crack(b){
+ const s=2**(b-1)/1e11,Y=31557600;
+ if(s<1)return 'instantly';
+ if(s>Y*1e12)return 'trillions of years';
+ for(const [k,n] of [[Y*1e9,'billion years'],[Y*1e6,'million years'],[Y*1e3,'thousand years'],[Y,'years'],[86400,'days'],[3600,'hours'],[60,'minutes'],[1,'seconds']])
+  if(s>=k)return '~'+Math.round(s/k)+' '+n;
+}
+const cls=c=>/[a-z]/.test(c)?'l':/[A-Z]/.test(c)?'u':/\d/.test(c)?'d':'s';
+const paint=pw=>[...pw].map(c=>`<span class="${cls(c)}">${esc(c)}</span>`).join('');
+
+let G={len:16,noLook:false,sym:DEF_SYM},cur='',recent=[];
+try{Object.assign(G,JSON.parse(ls.get(GKEY)||'{}'))}catch{}
+const clampLen=n=>Math.max(4,Math.min(128,Math.round(+n)||16));
+const out=$('#out');
+
+function setFs(){const w=out.clientWidth-32,fs=Math.max(18,Math.min(44,(2*w)/(G.len*0.62)));out.style.setProperty('--fs',fs.toFixed(1)+'px')}
+const roOut=new ResizeObserver(setFs);roOut.observe(out);
+
+function regen(keep){
+ G.len=clampLen(G.len);
+ if(keep&&cur){recent.unshift(cur);recent=recent.slice(0,5);drawRecent()}
+ cur=generate(G.len,G);out.innerHTML=paint(cur);setFs();drawInfo();
+ ls.set(GKEY,JSON.stringify(G));
+}
+function drawInfo(){
+ const full=Math.floor(G.len/4),rem=G.len%4;
+ $('#lenR').value=Math.min(G.len,64);
+ if(document.activeElement!==$('#lenN'))$('#lenN').value=G.len;
+ $('#lenNote').textContent=`· ${G.len} = ${full} × 4${rem?' + '+rem:''}`;
+ $('#comp').innerHTML=`<b style="font-size:22px;margin-right:4px">${full} ×</b><span class="k">a</span><span class="k u">A</span><span class="k d">1</span><span class="k s">#</span>${rem?`<span>+ ${rem} extra</span>`:''}<span class="muted">→ shuffled</span>`;
+ const c={l:0,u:0,d:0,s:0};for(const ch of cur)c[cls(ch)]++;
+ $('#compNote').textContent=`This one has ${c.l} lowercase · ${c.u} uppercase · ${c.d} digits · ${c.s} symbols.`+(rem?` The ${rem} extra ${rem>1?'characters come from different random groups.':'character comes from a random group.'}`:'');
+ const b=genBits(G.len,G),[g,n]=grade(b);
+ $('#bits').textContent=`≈ ${Math.round(b)} bits of entropy`;
+ $('#bitsL').textContent=`${g} · ${crack(b)} to crack at 100 billion guesses/s`;
+ const bar=$('#bitsBar');bar.style.width=Math.min(100,b/1.28)+'%';bar.classList.toggle('weak',n<=2);
+ $('#presets').innerHTML=[8,12,16,20,24,32,64].map(k=>`<button class="chip" data-n="${k}" aria-pressed="${G.len===k}">${k}</button>`).join('');
+ $('#noLook').checked=!!G.noLook;
+ if(document.activeElement!==$('#sym'))$('#sym').value=G.sym;
+}
+function drawRecent(){
+ $('#recent').innerHTML=recent.map((p,i)=>`<li><span>${esc(p)}</span><button class="ib" data-r="${i}" aria-label="Copy" title="Copy">${ico('copy')}</button></li>`).join('');
+}
+
+$('#bGen').onclick=()=>regen(true);
+$('#lenR').oninput=e=>{G.len=+e.target.value;regen(false)};
+$('#lenN').onchange=e=>{G.len=clampLen(e.target.value);e.target.value=G.len;regen(false)};
+$('#presets').onclick=e=>{const b=e.target.closest('[data-n]');if(b){G.len=+b.dataset.n;regen(false)}};
+$('#noLook').onchange=e=>{G.noLook=e.target.checked;regen(false)};
+$('#sym').oninput=e=>{G.sym=e.target.value;regen(false)};
+$('#sym').onblur=e=>{if(!e.target.value.trim()){G.sym=DEF_SYM;e.target.value=DEF_SYM;regen(false)}};
+$('#bCopyGen').onclick=()=>copy(cur,'Password',true);
+$('#recent').onclick=e=>{const b=e.target.closest('[data-r]');if(b)copy(recent[+b.dataset.r],'Password',true)};
+$('#bSaveGen').onclick=()=>{if(S.key)edit(null,{password:cur})};
+
+/* ---------- toast + clipboard ---------- */
+let tT;
+function hideT(){const t=$('#toast');try{t.hidePopover?.()}catch{}t.classList.add('hide')}
+function toast(msg,act,fn){
+ const t=$('#toast'),b=$('#toastB');$('#toastT').textContent=msg;
+ b.classList.toggle('hide',!act);if(act){b.textContent=act;b.onclick=()=>{fn();hideT()}}
+ t.classList.remove('hide');
+ try{if(t.showPopover){if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}}catch{}
+ clearTimeout(tT);tT=setTimeout(hideT,act?8000:3200);
+}
+let clipTok=0;
+async function copy(text,label,secret){
+ if(!text){toast(`No ${label.toLowerCase()} to copy`);return}
+ let ok=false;
+ try{await navigator.clipboard.writeText(text);ok=true}catch{
+  const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;opacity:0';
+  (document.querySelector('dialog[open]')||document.body).append(t);t.select();
+  try{ok=document.execCommand('copy')}catch{}t.remove();
+ }
+ if(!ok){toast('The browser blocked copying');return}
+ const tok=++clipTok,sec=secret?(S.data?S.data.settings.clip:30):0;
+ if(sec){toast(`${label} copied · clipboard clears in ${sec}s`);setTimeout(()=>{if(tok===clipTok)navigator.clipboard?.writeText('').catch(()=>{})},sec*1000)}
+ else toast(`${label} copied`);
+}
+
+/* ---------- crypto ---------- */
+function b64e(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function b64d(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function derive(pw,salt,iter){
+ const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function openBlob(b,pw){
+ const salt=b64d(b.kdf.salt),key=await derive(pw,salt,b.kdf.iter);
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(b.iv),additionalData:AD},key,b64d(b.ct));
+ return {key,salt,iter:b.kdf.iter,data:JSON.parse(dec.decode(pt))};
+}
+const uid=()=>crypto.randomUUID?crypto.randomUUID():b64e(crypto.getRandomValues(new Uint8Array(12)));
+
+/* ---------- vault state ---------- */
+const S={key:null,salt:null,iter:ITER,data:null,demo:false};
+let mem=null,saving=Promise.resolve(),F='all',Q='',editing=null;
+const readBlob=()=>mem??ls.get(KEY)??ls.get(OLD);
+const parseBlob=s=>{try{const b=JSON.parse(s);return b&&(b.app==='keykeeper'||b.app==='keykeep')&&b.kdf&&b.iv&&b.ct?b:null}catch{return null}};
+const tm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const dt=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+
+function save(){
+ const snap=JSON.stringify(S.data),{key,salt,iter,demo}=S;
+ saving=saving.then(async()=>{
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:AD},key,enc.encode(snap));
+  const blob=JSON.stringify({app:'keykeeper',v:1,demo,kdf:{name:'PBKDF2-SHA256',iter,salt:b64e(salt)},iv:b64e(iv),ct:b64e(ct)});
+  if(demo||!canStore)mem=blob;
+  else if(ls.set(KEY,blob)){mem=null;ls.del(OLD)}
+  else{mem=blob;toast('Browser storage is full or blocked. Make a backup.')}
+  $('#saved').textContent='Encrypted and saved at '+tm(Date.now());
+ }).catch(e=>toast('Save failed: '+e.message));
+ return saving;
+}
+async function busy(btn,label,fn){const t=btn.textContent;btn.disabled=true;btn.textContent=label;try{return await fn()}finally{btn.disabled=false;btn.textContent=t}}
+
+function render(){
+ const blob=parseBlob(readBlob()),open=!!S.key;
+ $('#fCreate').classList.toggle('hide',open||!!blob);
+ $('#vUnlock').classList.toggle('hide',open||!blob);
+ $('#vOpen').classList.toggle('hide',!open);
+ $('#topacts').classList.toggle('hide',!open);
+ $('#storeWarn').classList.toggle('hide',canStore);
+ $('#bSaveGen').disabled=!open;$('#bSaveGen').title=open?'Save this password as a new entry':'Unlock the vault to save';
+ if(!open&&blob){$('#demoHint').classList.toggle('hide',!blob.demo);$('#bExitDemo').classList.toggle('hide',!blob.demo);$('#bWipe').classList.toggle('hide',!!blob.demo)}
+ if(open){$('#demoBar').classList.toggle('hide',!S.demo);drawList()}
+}
+function lock(msg){
+ S.key=S.data=S.salt=null;editing=null;
+ $$('dialog[open]').forEach(d=>d.close());$('#edF').reset();
+ Q='';$('#q').value='';F='all';
+ render();if(msg)toast(msg);
+}
+function unlocked(){last=Date.now();render()}
+
+/* create / unlock */
+$('#m1').oninput=()=>{const b=estBits($('#m1').value),[g,n]=grade(b),bar=$('#m1Bar');bar.style.width=Math.min(100,b/1.28)+'%';bar.classList.toggle('weak',n<=2);$('#m1L').textContent=$('#m1').value?`${g} · ≈${Math.round(b)} bits`:'At least 8 characters. A long passphrase of 4–5 random words works well.'};
+$('#fCreate').onsubmit=e=>{
+ e.preventDefault();const a=$('#m1').value,b=$('#m2').value,er=$('#cErr');
+ if(a.length<8){er.textContent='Use at least 8 characters.';return}
+ if(a!==b){er.textContent='The two passwords don’t match.';return}
+ er.textContent='';
+ busy($('#bCreate'),'Creating…',async()=>{
+  S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;S.demo=false;mem=null;
+  S.key=await derive(a,S.salt,ITER);
+  S.data={entries:[],settings:{lock:5,clip:30},created:Date.now()};
+  await save();$('#fCreate').reset();$('#m1').oninput();unlocked();toast('Vault created');
+ });
+};
+$('#fUnlock').onsubmit=e=>{
+ e.preventDefault();const blob=parseBlob(readBlob());if(!blob){render();return}
+ busy($('#bUnlock'),'Unlocking…',async()=>{
+  try{
+   const r=await openBlob(blob,$('#mp').value);
+   Object.assign(S,{key:r.key,salt:r.salt,iter:r.iter,data:r.data,demo:!!blob.demo});
+   S.data.entries??=[];S.data.settings??={lock:5,clip:30};
+   $('#mp').value='';$('#uErr').textContent='';unlocked();
+  }catch{$('#uErr').textContent='Wrong master password.';$('#mp').select()}
+ });
+};
+$('#bDemo').onclick=e=>busy(e.currentTarget,'Opening…',async()=>{
+ S.demo=true;S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;
+ S.key=await derive('demo',S.salt,ITER);
+ const now=Date.now(),d=864e5;
+ const mk=(title,username,url,password,tags,fav,age,notes='')=>({id:uid(),title,username,url,password,tags,notes,fav,created:now-age*d,updated:now-age*d,history:[]});
+ S.data={created:now,settings:{lock:5,clip:30},entries:[
+  mk('GitHub','alex.dev','github.com',generate(16,G),['work','code'],true,3,'Recovery codes are printed and kept in the desk drawer.'),
+  mk('Google account','alex@example.com','accounts.google.com',generate(20,G),['personal'],true,40),
+  mk('Online banking','alex.k','bank.example.com',generate(24,G),['finance'],false,12),
+  mk('Streaming service','alex@example.com','stream.example.com','Summer2024!',['home'],false,200),
+  mk('Old forum','alex_k','forum.example.org','Summer2024!',[],false,700),
+  mk('Home Wi-Fi','Home-5G','',generate(12,G),['home'],false,90),
+  mk('Work VPN','a.koval','vpn.example.com','qwerty123',['work'],false,365)
+ ]};
+ S.data.entries[2].history=[{p:generate(16,G),t:now-60*d}];
+ await save();unlocked();
+});
+const exitDemo=()=>{mem=null;S.demo=false;lock();toast('Demo closed')};
+$('#bExitDemo').onclick=exitDemo;$('#bExitDemo2').onclick=exitDemo;
+$('#bLock').onclick=()=>lock('Vault locked');
+
+/* list */
+function drawList(){
+ const E=S.data.entries,m=new Map();
+ for(const e of E)if(e.password)m.set(e.password,(m.get(e.password)||0)+1);
+ const weak=e=>e.password&&estBits(e.password)<60,reused=e=>e.password&&m.get(e.password)>1;
+ const cnt={all:E.length,fav:E.filter(e=>e.fav).length,weak:E.filter(weak).length,reused:E.filter(reused).length};
+ $('#filters').innerHTML=[['all','All'],['fav','Favorites'],['weak','Weak'],['reused','Reused']].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${F===k}">${l} ${cnt[k]}</button>`).join('');
+ const q=Q.trim().toLowerCase();
+ const L=E.filter(e=>(F==='all'||(F==='fav'&&e.fav)||(F==='weak'&&weak(e))||(F==='reused'&&reused(e)))&&(!q||[e.title,e.username,e.url,(e.tags||[]).join(' '),e.notes].join(' ').toLowerCase().includes(q)));
+ L.sort($('#sort').value==='upd'?(a,b)=>b.updated-a.updated:(a,b)=>(!!b.fav-!!a.fav)||a.title.localeCompare(b.title));
+ $('#list').innerHTML=L.length?L.map(e=>`<div class="it" tabindex="0" data-id="${esc(e.id)}"><div class="av">${esc((e.title||'?')[0].toUpperCase())}</div><div><b>${esc(e.title)}${weak(e)?'<span class="tag">weak</span>':''}${reused(e)?'<span class="tag">reused</span>':''}</b><div class="sub">${esc([e.username,host(e.url),...(e.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · ')||'—')}</div></div><div class="ia"><button class="ib" data-a="u" aria-label="Copy username" title="Copy username">${ico('user')}</button><button class="ib" data-a="p" aria-label="Copy password" title="Copy password">${ico('key')}</button><button class="ib${e.fav?' on':''}" data-a="f" aria-label="Favorite" aria-pressed="${!!e.fav}" title="Favorite">${ico('star')}</button></div></div>`).join('')
+  :`<div class="empty">${E.length?'Nothing matches.':'No entries yet. Generate a password and press Save to vault, or add one with New entry.'}</div>`;
+}
+function host(u){if(!u)return '';try{return new URL(/^[a-z]+:\/\//i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch{return u}}
+$('#list').onclick=e=>{
+ const it=e.target.closest('.it');if(!it)return;
+ const en=S.data.entries.find(x=>x.id===it.dataset.id),a=e.target.closest('[data-a]')?.dataset.a;
+ if(a==='u')copy(en.username,'Username');
+ else if(a==='p')copy(en.password,'Password',true);
+ else if(a==='f'){en.fav=!en.fav;save();drawList()}
+ else edit(en);
+};
+$('#list').onkeydown=e=>{if(e.key==='Enter'&&e.target.classList.contains('it'))e.target.click()};
+$('#filters').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;drawList()}};
+$('#q').oninput=e=>{Q=e.target.value;drawList()};
+$('#sort').onchange=drawList;
+$('#bNew').onclick=()=>edit(null);
+
+/* editor */
+function edit(en,pre={}){
+ editing=en;const e=en||pre;
+ $('#edT').textContent=en?'Edit entry':'New entry';
+ $('#eTitle').value=e.title||'';$('#eUser').value=e.username||'';$('#ePass').value=e.password||'';
+ $('#eUrl').value=e.url||'';$('#eTags').value=(e.tags||[]).join(', ');$('#eNotes').value=e.notes||'';$('#eFav').checked=!!e.fav;
+ setEye(!en&&!!pre.password);
+ $('#eDel').classList.toggle('hide',!en);
+ const H=en?.history||[];
+ $('#eHistD').classList.toggle('hide',!H.length);$('#eHistD').open=false;
+ $('#eHist').innerHTML=H.map((h,i)=>`<li><span>••••••••••</span><span class="muted">${esc(dt(h.t))}</span><button type="button" class="ib" data-h="${i}" aria-label="Copy previous password" title="Copy">${ico('copy')}</button></li>`).join('');
+ $('#eMeta').textContent=en?`Created ${dt(en.created)} · last changed ${dt(en.updated)}`:'';
+ passMeter();$('#ed').showModal();if(!en)$('#eTitle').focus();
+}
+function setEye(on){$('#ePass').type=on?'text':'password';$('#eEye').setAttribute('aria-pressed',on);$('#eEye').classList.toggle('on',false)}
+function passMeter(){
+ const v=$('#ePass').value,b=estBits(v),[g,n]=grade(b),bar=$('#eBar');
+ const dup=v&&S.data&&S.data.entries.some(x=>x!==editing&&x.password===v);
+ bar.style.width=Math.min(100,b/1.28)+'%';bar.classList.toggle('weak',n<=2||!!dup);
+ $('#eL').textContent=v?`${g} · ≈${Math.round(b)} bits${dup?' · already used in another entry':''}`:'';
+ $('#eL').classList.toggle('warn',n<=2||!!dup);
+}
+$('#ePass').oninput=passMeter;
+$('#eEye').onclick=()=>setEye($('#ePass').type==='password');
+$('#eGen').onclick=()=>{$('#ePass').value=generate(G.len,G);setEye(true);passMeter()};
+$('#eCP').onclick=()=>copy($('#ePass').value,'Password',true);
+$('#eCU').onclick=()=>copy($('#eUser').value,'Username');
+$('#eHist').onclick=e=>{const b=e.target.closest('[data-h]');if(b&&editing)copy(editing.history[+b.dataset.h].p,'Previous password',true)};
+$('#edF').onsubmit=ev=>{
+ ev.preventDefault();
+ const title=$('#eTitle').value.trim();
+ if(!title){$('#eTitle').focus();toast('Give the entry a title');return}
+ const now=Date.now(),v={title,username:$('#eUser').value.trim(),password:$('#ePass').value,url:$('#eUrl').value.trim(),tags:$('#eTags').value.split(',').map(s=>s.trim()).filter(Boolean),notes:$('#eNotes').value,fav:$('#eFav').checked};
+ const msg=editing?'Entry updated':'Entry saved';
+ if(editing){
+  if(editing.password&&editing.password!==v.password)editing.history=[{p:editing.password,t:now},...(editing.history||[])].slice(0,10);
+  Object.assign(editing,v,{updated:now});
+ }else S.data.entries.push({id:uid(),...v,created:now,updated:now,history:[]});
+ $('#ed').close();save();drawList();toast(msg);
+};
+$('#eDel').onclick=()=>{
+ const en=editing,i=S.data.entries.indexOf(en);if(i<0)return;
+ S.data.entries.splice(i,1);$('#ed').close();save();drawList();
+ toast(`Deleted “${en.title}”`,'Undo',()=>{if(!S.data)return;S.data.entries.splice(i,0,en);save();drawList()});
+};
+$('#ed').addEventListener('close',()=>{editing=null;$('#ePass').value=''});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close()});
+
+/* generic dialog */
+function dlg(title,body,buttons){
+ const d=$('#dlg');$('#dT').textContent=title;$('#dB').innerHTML=body;$('#dF').innerHTML='';
+ for(const [label,cls,fn] of buttons){
+  const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;
+  b.onclick=async()=>{if(fn&&(await fn(b))===false)return;d.close()};
+  $('#dF').append(b);
+ }
+ if(!d.open)d.showModal();
+}
+$('#bSettings').onclick=()=>{
+ const st=S.data.settings,opt=(list,val)=>list.map(([v,l])=>`<option value="${v}"${+val===v?' selected':''}>${l}</option>`).join('');
+ dlg('Settings',`<div><label for="sLock">Lock automatically after</label><select id="sLock">${opt([[1,'1 minute idle'],[5,'5 minutes idle'],[15,'15 minutes idle'],[30,'30 minutes idle'],[0,'Never']],st.lock)}</select></div>
+ <div><label for="sClip">Clear copied passwords from the clipboard after</label><select id="sClip">${opt([[15,'15 seconds'],[30,'30 seconds'],[60,'1 minute'],[0,'Never']],st.clip)}</select></div>
+ <div class="row"><button type="button" class="btn" id="sMaster">Change master password</button>${S.demo?'':'<button type="button" class="btn ghost warn" id="sWipe">Delete vault</button>'}</div>
+ <p class="small muted">Encryption: AES-256-GCM, key from PBKDF2-SHA256 with ${S.iter.toLocaleString('en-GB')} iterations and a random salt.</p>`,
+ [['Cancel'],['Save','pri',()=>{st.lock=+$('#sLock').value;st.clip=+$('#sClip').value;save();toast('Settings saved')}]]);
+ $('#sMaster').onclick=changeMaster;$('#sWipe')&&($('#sWipe').onclick=wipe);
+};
+function changeMaster(){
+ dlg('Change master password',`<div><label for="cOld">Current master password</label><input type="password" id="cOld" autocomplete="current-password"></div>
+ <div><label for="cNew">New master password</label><input type="password" id="cNew" autocomplete="new-password"></div>
+ <div><label for="cNew2">Repeat new master password</label><input type="password" id="cNew2" autocomplete="new-password"></div><p class="err" id="cmErr"></p>`,
+ [['Cancel'],['Change password','pri',b=>busy(b,'Re-encrypting…',async()=>{
+  const er=$('#cmErr'),n=$('#cNew').value;
+  if(n.length<8){er.textContent='Use at least 8 characters.';return false}
+  if(n!==$('#cNew2').value){er.textContent='The new passwords don’t match.';return false}
+  await saving;
+  try{await openBlob(parseBlob(readBlob()),$('#cOld').value)}catch{er.textContent='Current master password is wrong.';return false}
+  S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;S.key=await derive(n,S.salt,ITER);
+  await save();toast('Master password changed');
+ })]]);
+}
+function wipe(){
+ dlg('Delete this vault?','<p>This permanently removes the encrypted vault from this browser. Make a backup first if you might need it later. It cannot be undone.</p>',
+ [['Cancel'],['Delete vault','danger',()=>{ls.del(KEY);ls.del(OLD);mem=null;S.demo=false;lock();toast('Vault deleted')}]]);
+}
+$('#bWipe').onclick=wipe;
+$('#bBackup').onclick=async()=>{
+ await saving;const txt=readBlob();
+ dlg('Encrypted backup',`<p>This text is your whole vault, encrypted with your master password. It is useless without the password, so it is safe to keep on a USB drive or in cloud storage.</p>
+ <textarea id="bk" readonly rows="6" spellcheck="false" style="font-family:var(--mono);font-size:13px">${esc(txt)}</textarea>
+ <p class="small muted">${framed?'Downloads are blocked in this preview, so copy it into a file such as keykeeper-backup.json.':'Download saves it as a file. Keep a copy somewhere other than this computer.'}</p>`,
+ framed?[['Close'],['Copy backup','pri',()=>{copy(txt,'Backup');return false}]]
+ :[['Close'],['Copy','',()=>{copy(txt,'Backup');return false}],['Download file','pri',()=>{download(`keykeeper-backup-${today()}.json`,txt);toast('Backup downloaded');return false}]]);
+};
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function importDlg(){
+ const has=!!parseBlob(readBlob());
+ dlg('Import backup',`<div><label for="iFile">Backup file</label><input type="file" id="iFile" accept=".json,application/json,text/plain" style="min-height:44px"></div>
+ <div><label for="iTxt">Or paste the backup text</label><textarea id="iTxt" rows="5" spellcheck="false" style="font-family:var(--mono);font-size:14px"></textarea></div>
+ ${has?'<p class="warn small">Importing replaces the vault currently stored in this browser.</p>':''}<p class="err" id="iErr"></p>`,
+ [['Cancel'],['Import','pri',()=>{
+  const b=parseBlob($('#iTxt').value.trim());
+  if(!b){$('#iErr').textContent='That doesn’t look like a KeyKeeper backup.';return false}
+  const s=JSON.stringify(b);
+  if(b.demo||!canStore)mem=s;else{mem=null;ls.set(KEY,s);ls.del(OLD)}
+  lock();toast('Backup imported. Unlock it with its master password.');
+ }]]);
+ $('#iFile').onchange=async e=>{const f=e.target.files[0];if(f)$('#iTxt').value=await f.text()};
+}
+$('#bImp1').onclick=importDlg;$('#bImp2').onclick=importDlg;
+
+/* auto-lock + shortcuts */
+let last=Date.now();
+['pointerdown','keydown','input'].forEach(t=>addEventListener(t,()=>last=Date.now(),{passive:true,capture:true}));
+setInterval(()=>{const l=S.data?.settings.lock;if(S.key&&l>0&&Date.now()-last>l*60000)lock('Locked after inactivity')},5000);
+addEventListener('keydown',e=>{if(e.key==='/'&&S.key&&!e.target.closest('input,textarea,select')&&!document.querySelector('dialog[open]')){e.preventDefault();$('#q').focus()}});
+
+regen(false);render();
+}
+</script>
+</body>
+</html>
